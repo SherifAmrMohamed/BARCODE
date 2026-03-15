@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Motor Sample Barcode Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+/* ══════════════════════════════════════════════
+   THEME VARIABLES
+══════════════════════════════════════════════ */
+:root {
+  --accent:  #00d4ff;
+  --accent2: #ff6b35;
+  --accent3: #39ff14;
+  --danger:  #ff3b5c;
+  --success: #00e676;
+}
+[data-theme="dark"] {
+  --bg:       #0a0c10;
+  --surface:  #111520;
+  --panel:    #161c2a;
+  --panel2:   #1a2236;
+  --border:   #1e2d45;
+  --text:     #c8d8e8;
+  --text-dim: #5a7a9a;
+  --label:    #7aaabf;
+  --input-bg: rgba(0,0,0,.4);
+  --header-bg:rgba(0,212,255,.04);
+  --grid-clr: rgba(0,212,255,.04);
+  --scan-clr: rgba(0,0,0,.15);
+  --check-clr:rgba(255,255,255,.015);
+}
+[data-theme="light"] {
+  --bg:       #f0f4f8;
+  --surface:  #ffffff;
+  --panel:    #f7fafc;
+  --panel2:   #eef3f8;
+  --border:   #c8d8e8;
+  --text:     #1a2740;
+  --text-dim: #7a9ab8;
+  --label:    #3a6080;
+  --input-bg: rgba(255,255,255,.9);
+  --header-bg:rgba(0,160,200,.06);
+  --grid-clr: rgba(0,120,180,.05);
+  --scan-clr: rgba(0,0,0,.0);
+  --check-clr:rgba(0,0,0,.02);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: 14px; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background .25s, color .25s;
+}
+
+[data-theme="dark"] body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image:
+    linear-gradient(var(--grid-clr) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-clr) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════════════════
+   HEADER
+══════════════════════════════════════════════ */
+header {
+  position: relative; z-index: 20;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.15);
+}
+
+.logo-icon {
+  width: 36px; height: 36px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.logo-bars { display: flex; gap: 2px; align-items: flex-end; height: 20px; }
+.logo-bars span { width: 3px; background: var(--accent); border-radius: 1px; }
+.logo-bars span:nth-child(1){height:12px}
+.logo-bars span:nth-child(2){height:20px}
+.logo-bars span:nth-child(3){height:7px}
+.logo-bars span:nth-child(4){height:16px}
+.logo-bars span:nth-child(5){height:20px}
+.logo-bars span:nth-child(6){height:9px}
+
+.header-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 2px;
+  line-height: 1.1;
+}
+.header-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+.header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Theme toggle */
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--panel2);
+  transition: all .2s;
+  user-select: none;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.theme-icon { font-size: 13px; }
+
+/* ══════════════════════════════════════════════
+   LAYOUT — full page, NO scroll on main wrapper
+══════════════════════════════════════════════ */
+.app-layout {
+  position: relative; z-index: 5;
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  height: calc(100vh - 56px);
+}
+
+/* ══════════════════════════════════════════════
+   SIDEBAR
+══════════════════════════════════════════════ */
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ══════════════════════════════════════════════
+   PANELS
+══════════════════════════════════════════════ */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 9px 14px;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 7px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px; font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 2px;
+  cursor: pointer;
+  user-select: none;
+}
+.panel-header .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 6px var(--accent);
+  flex-shrink: 0;
+}
+.panel-header .chevron { margin-left: auto; font-size: 10px; transition: transform .2s; }
+.panel.collapsed .chevron { transform: rotate(-90deg); }
+.panel.collapsed .panel-body { display: none; }
+
+.panel-body {
+  padding: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.panel-body.single-col { grid-template-columns: 1fr; }
+.panel-body.three-col  { grid-template-columns: 1fr 1fr 1fr; }
+.span2 { grid-column: 1 / -1; }
+
+/* ══════════════════════════════════════════════
+   FORM CONTROLS
+══════════════════════════════════════════════ */
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label {
+  font-size: 10px; color: var(--label);
+  letter-spacing: 1px; text-transform: uppercase;
+  font-family: 'Share Tech Mono', monospace;
+}
+input[type="text"],
+input[type="number"],
+select,
+textarea {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  padding: 7px 10px;
+  width: 100%;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(0,212,255,.1);
+}
+input[type="number"] { -moz-appearance: textfield; }
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+textarea { resize: vertical; min-height: 70px; }
+select option { background: var(--panel); }
+
+/* Slider */
+.slider-field { display: flex; flex-direction: column; gap: 5px; }
+.slider-field label { font-size: 10px; color: var(--label); letter-spacing: 1px; text-transform: uppercase; font-family: 'Share Tech Mono', monospace; }
+.slider-row { display: flex; align-items: center; gap: 8px; }
+input[type="range"] {
+  -webkit-appearance: none;
+  flex: 1; height: 4px; border-radius: 2px;
+  background: var(--border);
+  border: none; outline: none; cursor: pointer; padding: 0;
+}
+[data-theme="dark"] input[type="range"] { background: rgba(255,255,255,.1); }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 5px var(--accent);
+  cursor: pointer; border: 2px solid var(--bg);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--bg); cursor: pointer;
+}
+.range-val {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px; color: var(--accent);
+  min-width: 38px; text-align: right;
+}
+
+/* Toggle row */
+.toggle-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 0;
+}
+.toggle-row span {
+  font-size: 11px; color: var(--text-dim);
+  font-family: 'Share Tech Mono', monospace;
+  letter-spacing: .5px; flex: 1;
+}
+.toggle {
+  position: relative; width: 38px; height: 20px; flex-shrink: 0;
+}
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute; inset: 0;
+  background: var(--border); border-radius: 10px;
+  cursor: pointer; transition: background .2s;
+  border: 1px solid var(--border);
+}
+.toggle input:checked + .toggle-track { background: rgba(0,212,255,.3); border-color: var(--accent); }
+.toggle-track::after {
+  content: ''; position: absolute;
+  left: 3px; top: 3px; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--text-dim);
+  transition: transform .2s, background .2s;
+}
+.toggle input:checked + .toggle-track::after {
+  transform: translateX(18px); background: var(--accent);
+}
+
+/* Color row */
+.color-field { display: flex; flex-direction: column; gap: 5px; }
+.color-field label { font-size: 10px; color: var(--label); letter-spacing: 1px; text-transform: uppercase; font-family: 'Share Tech Mono', monospace; }
+.color-inner { display: flex; align-items: center; gap: 7px; }
+input[type="color"] {
+  width: 40px; height: 32px; padding: 2px 3px;
+  border-radius: 4px; border: 1px solid var(--border);
+  background: var(--input-bg); cursor: pointer; flex-shrink: 0;
+}
+.color-hex {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px; color: var(--text-dim);
+  background: var(--panel2);
+  padding: 4px 8px; border-radius: 4px;
+  border: 1px solid var(--border); flex: 1;
+}
+
+/* ══════════════════════════════════════════════
+   BUTTONS
+══════════════════════════════════════════════ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 9px 16px; border-radius: 6px;
+  font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 700;
+  letter-spacing: 1.5px; cursor: pointer; border: none;
+  text-transform: uppercase; transition: all .18s;
+  white-space: nowrap;
+}
+.btn:active { transform: scale(.97); }
+.btn-primary {
+  background: linear-gradient(135deg, rgba(0,212,255,.2), rgba(0,212,255,.08));
+  border: 1px solid var(--accent); color: var(--accent);
+  box-shadow: 0 0 16px rgba(0,212,255,.1);
+}
+.btn-primary:hover { background: linear-gradient(135deg, rgba(0,212,255,.3), rgba(0,212,255,.15)); box-shadow: 0 0 24px rgba(0,212,255,.2); }
+.btn-secondary { background: var(--panel2); border: 1px solid var(--border); color: var(--text); }
+.btn-secondary:hover { border-color: var(--text-dim); }
+.btn-success { background: rgba(57,255,20,.08); border: 1px solid var(--accent3); color: var(--accent3); }
+.btn-success:hover { box-shadow: 0 0 16px rgba(57,255,20,.2); }
+.btn-orange { background: rgba(255,107,53,.08); border: 1px solid var(--accent2); color: var(--accent2); }
+.btn-orange:hover { box-shadow: 0 0 16px rgba(255,107,53,.2); }
+.btn-danger { background: rgba(255,59,92,.08); border: 1px solid rgba(255,59,92,.4); color: var(--danger); }
+.btn-danger:hover { border-color: var(--danger); box-shadow: 0 0 12px rgba(255,59,92,.15); }
+.btn-print { background: rgba(255,107,53,.1); border: 1px solid var(--accent2); color: var(--accent2); }
+.btn-print:hover { box-shadow: 0 0 16px rgba(255,107,53,.2); }
+
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-row .btn { flex: 1; min-width: 80px; }
+.btn-full { width: 100%; }
+
+/* ══════════════════════════════════════════════
+   MAIN CONTENT
+══════════════════════════════════════════════ */
+.main {
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex; flex-direction: column; gap: 16px;
+  background: var(--bg);
+}
+
+/* ── Tabs ── */
+.tab-bar { display: flex; gap: 0; border-bottom: 1px solid var(--border); }
+.tab {
+  padding: 9px 22px;
+  font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 700;
+  letter-spacing: 2px; cursor: pointer;
+  border-bottom: 2px solid transparent;
+  color: var(--text-dim); transition: all .18s;
+  margin-bottom: -1px; text-transform: uppercase;
+  background: none; border-left: none; border-right: none; border-top: none;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover:not(.active) { color: var(--text); }
+.tab-pane { display: none; }
+.tab-pane.active { display: flex; flex-direction: column; gap: 14px; }
+
+/* ── Single barcode output ── */
+.output-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+}
+.output-card-header {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--header-bg);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.output-card-title {
+  font-family: 'Orbitron', sans-serif; font-size: 10px;
+  font-weight: 700; color: var(--accent); letter-spacing: 2px;
+  display: flex; align-items: center; gap: 7px;
+}
+.status-badge {
+  font-family: 'Share Tech Mono', monospace; font-size: 10px;
+  padding: 3px 10px; border-radius: 3px; letter-spacing: 1px;
+}
+.s-idle    { background: rgba(90,122,154,.1); color: var(--text-dim); border: 1px solid var(--border); }
+.s-ok      { background: rgba(0,230,118,.1); color: var(--success); border: 1px solid rgba(0,230,118,.3); }
+.s-error   { background: rgba(255,59,92,.1); color: var(--danger); border: 1px solid rgba(255,59,92,.3); }
+
+.barcode-viewport {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 180px; padding: 28px;
+  background: repeating-conic-gradient(var(--check-clr) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px;
+}
+.barcode-placeholder {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  color: var(--text-dim);
+}
+.placeholder-icon {
+  width: 52px; height: 52px;
+  border: 2px dashed rgba(90,122,154,.3);
+  border-radius: 8px; display: grid; place-items: center;
+  font-size: 24px; opacity: .5;
+}
+.placeholder-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px; letter-spacing: 1px;
+}
+#barcodeCanvas { display: block; image-rendering: pixelated; box-shadow: 0 4px 24px rgba(0,0,0,.3); border-radius: 3px; }
+
+/* metadata grid */
+.meta-grid {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
+  padding: 14px;
+  border-top: 1px solid var(--border);
+}
+.meta-item { background: var(--panel2); border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; }
+.meta-label { font-family: 'Share Tech Mono', monospace; font-size: 9px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+.meta-value { font-family: 'Share Tech Mono', monospace; font-size: 13px; color: var(--accent); margin-top: 2px; word-break: break-all; }
+
+/* ── Batch / History cards ── */
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 14px; }
+.bc-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; overflow: hidden;
+  transition: border-color .18s, box-shadow .18s;
+  animation: cardIn .25s ease both;
+}
+.bc-card:hover { border-color: rgba(0,212,255,.35); box-shadow: 0 4px 18px rgba(0,212,255,.07); }
+@keyframes cardIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+.bc-card-header {
+  padding: 7px 12px;
+  background: rgba(0,0,0,.12); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+[data-theme="light"] .bc-card-header { background: rgba(0,0,0,.04); }
+.bc-code { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.bc-seq  { font-family: 'Share Tech Mono', monospace; font-size: 9px; color: var(--text-dim); }
+.bc-canvas-wrap {
+  padding: 14px; display: flex; justify-content: center; align-items: center;
+  background: repeating-conic-gradient(var(--check-clr) 0% 25%, transparent 0% 50%) 0 0 / 10px 10px;
+  min-height: 80px;
+}
+.bc-canvas-wrap canvas { image-rendering: pixelated; }
+.bc-actions {
+  padding: 7px 10px; border-top: 1px solid var(--border);
+  display: flex; gap: 5px; flex-wrap: wrap;
+}
+.mini-btn {
+  font-family: 'Share Tech Mono', monospace; font-size: 9px;
+  padding: 4px 9px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text-dim); letter-spacing: .5px; transition: all .15s;
+  text-transform: uppercase;
+}
+.mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+.mini-btn.green { border-color: rgba(57,255,20,.3); color: var(--accent3); }
+.mini-btn.green:hover { border-color: var(--accent3); box-shadow: 0 0 8px rgba(57,255,20,.15); }
+
+.empty-state {
+  grid-column: 1/-1; text-align: center; padding: 50px 0;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px; color: var(--text-dim); letter-spacing: 1px;
+}
+
+/* ══════════════════════════════════════════════
+   PRINT SHEET (shown only when print btn clicked)
+══════════════════════════════════════════════ */
+#printSheet {
+  display: none;
+  position: fixed; inset: 0; z-index: 9999;
+  background: white; overflow: auto;
+  padding: 20px;
+}
+#printSheet.visible { display: block; }
+
+.print-sheet-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 2px solid #333; margin-bottom: 16px;
+  font-family: 'Orbitron', sans-serif;
+}
+.print-sheet-header h2 { font-size: 16px; color: #111; letter-spacing: 2px; }
+.print-sheet-header p  { font-size: 11px; color: #666; font-family: monospace; margin-top: 2px; }
+.print-close {
+  background: none; border: 1px solid #ccc; border-radius: 5px;
+  padding: 6px 14px; cursor: pointer; font-size: 12px;
+  font-family: monospace; color: #333;
+}
+.print-close:hover { background: #eee; }
+
+.print-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), 1fr);
+  gap: 12px;
+}
+.print-item {
+  border: 1px solid #ccc; border-radius: 4px;
+  padding: 10px; text-align: center;
+  background: white;
+  page-break-inside: avoid;
+}
+.print-item canvas { image-rendering: pixelated; max-width: 100%; }
+.print-item .print-code {
+  font-family: monospace; font-size: 10px; color: #333;
+  margin-top: 4px; word-break: break-all;
+}
+
+.print-controls {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 12px; flex-wrap: wrap;
+}
+.print-controls label { font-family: monospace; font-size: 12px; color: #444; }
+.print-controls select, .print-controls input {
+  font-family: monospace; font-size: 12px;
+  border: 1px solid #ccc; border-radius: 4px; padding: 4px 8px;
+  background: white; color: #333;
+}
+.btn-do-print {
+  background: #0066aa; color: white; border: none;
+  padding: 7px 16px; border-radius: 5px; cursor: pointer;
+  font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: 1px;
+}
+.btn-do-print:hover { background: #0080cc; }
+
+/* ══════════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════════ */
+#toast {
+  position: fixed; bottom: 20px; right: 20px; z-index: 10000;
+  display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+}
+.toast-msg {
+  font-family: 'Share Tech Mono', monospace; font-size: 11px;
+  padding: 9px 14px; border-radius: 5px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface); color: var(--text);
+  box-shadow: 0 4px 16px rgba(0,0,0,.3);
+  animation: toastIn .2s ease, toastOut .3s ease 2.5s both;
+  letter-spacing: .3px;
+}
+.toast-msg.err { border-color: var(--danger); }
+.toast-msg.ok  { border-color: var(--accent3); }
+@keyframes toastIn  { from{opacity:0;transform:translateX(14px)} to{opacity:1;transform:none} }
+@keyframes toastOut { from{opacity:1} to{opacity:0;transform:translateX(14px)} }
+
+/* ══════════════════════════════════════════════
+   SCROLLBAR
+══════════════════════════════════════════════ */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,212,255,.2); border-radius: 3px; }
+
+/* ══════════════════════════════════════════════
+   PRINT (browser print)
+══════════════════════════════════════════════ */
+@media print {
+  header, .app-layout { display: none !important; }
+  body { background: white !important; }
+  #printSheet { display: block !important; position: static !important; overflow: visible !important; }
+  #printSheet .print-controls, #printSheet .print-sheet-header .print-close,
+  #printSheet .btn-do-print { display: none !important; }
+  .print-grid { gap: 8px; }
+  .print-item { page-break-inside: avoid; }
+}
+
+/* ══════════════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .app-layout { grid-template-columns: 340px 1fr; }
+}
+@media (max-width: 768px) {
+  .app-layout { grid-template-columns: 1fr; height: auto; }
+  .sidebar { border-right: none; border-bottom: 1px solid var(--border); max-height: none; }
+  .main { min-height: 60vh; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════
+     PRINT SHEET OVERLAY
+══════════════════════════════════ -->
+<div id="printSheet">
+  <div class="print-sheet-header">
+    <div>
+      <h2>MOTOR BARCODE — PRINT SHEET</h2>
+      <p id="printSheetMeta">0 barcodes</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn-do-print" onclick="window.print()">⎙ PRINT NOW</button>
+      <button class="print-close" onclick="closePrintSheet()">✕ CLOSE</button>
+    </div>
+  </div>
+  <div class="print-controls">
+    <label>Columns:</label>
+    <select id="printCols" onchange="setPrintCols(this.value)">
+      <option value="2">2 per row</option>
+      <option value="3">3 per row</option>
+      <option value="4" selected>4 per row</option>
+      <option value="5">5 per row</option>
+      <option value="6">6 per row</option>
+    </select>
+    <label>Title:</label>
+    <input type="text" id="printTitle" value="Motor Samples — Barcode Sheet" style="width:260px"
+      oninput="document.getElementById('printSheetTitle').textContent=this.value"/>
+    <label>Date:</label>
+    <span id="printDateLabel" style="font-family:monospace;font-size:12px;color:#666"></span>
+  </div>
+  <div id="printGrid" class="print-grid"></div>
+</div>
+
+<!-- ══════════════════════════════════
+     HEADER
+══════════════════════════════════ -->
+<header>
+  <div class="logo-icon">
+    <div class="logo-bars">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+  </div>
+  <div>
+    <div class="header-title">MOTOR BARCODE</div>
+    <div class="header-sub">GS1-128 // CODE128 // SAMPLE TRACKING</div>
+  </div>
+  <div class="header-right">
+    <div class="theme-toggle" onclick="toggleTheme()" title="Switch theme">
+      <span class="theme-icon" id="themeIcon">☀️</span>
+      <span id="themeLabel">LIGHT</span>
+    </div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);border:1px solid var(--border);padding:4px 10px;border-radius:4px;background:var(--panel2)">v2.1</div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════
+     LAYOUT
+══════════════════════════════════ -->
+<div class="app-layout">
+
+<!-- ══════ SIDEBAR ══════ -->
+<aside class="sidebar">
+
+  <!-- INPUT -->
+  <div class="panel" id="pInput">
+    <div class="panel-header" onclick="togglePanel('pInput')">
+      <span class="dot"></span>INPUT DATA<span class="chevron">▾</span>
+    </div>
+    <div class="panel-body single-col">
+      <div class="field span2">
+        <label>Motor Code / Sample ID</label>
+        <input type="text" id="codeInput" placeholder="e.g. TSF20PR100" autocomplete="off" spellcheck="false"
+          onkeydown="if(event.key==='Enter')generateSingle()"/>
+      </div>
+      <div class="field">
+        <label>Prefix (optional)</label>
+        <input type="text" id="prefixInput" placeholder="e.g. (01)" maxlength="12"/>
+      </div>
+      <div class="field">
+        <label>Suffix / Batch Tag</label>
+        <input type="text" id="suffixInput" placeholder="e.g. -QC"/>
+      </div>
+      <div class="toggle-row span2">
+        <span>Auto-trim whitespace</span>
+        <label class="toggle"><input type="checkbox" id="autoTrim" checked/><span class="toggle-track"></span></label>
+      </div>
+      <div class="toggle-row span2">
+        <span>Force uppercase</span>
+        <label class="toggle"><input type="checkbox" id="forceUpper"/><span class="toggle-track"></span></label>
+      </div>
+      <button class="btn btn-primary btn-full span2" onclick="generateSingle()">▶ GENERATE BARCODE</button>
+    </div>
+  </div>
+
+  <!-- APPEARANCE -->
+  <div class="panel" id="pAppear">
+    <div class="panel-header" onclick="togglePanel('pAppear')">
+      <span class="dot"></span>APPEARANCE<span class="chevron">▾</span>
+    </div>
+    <div class="panel-body single-col">
+
+      <div class="slider-field">
+        <label>Bar Height</label>
+        <div class="slider-row">
+          <input type="range" id="barHeight" min="30" max="200" value="80"
+            oninput="sv('barHeight','barHeightV',v=>v+'px');liveUpdate()"/>
+          <span class="range-val" id="barHeightV">80px</span>
+        </div>
+      </div>
+
+      <div class="slider-field">
+        <label>Module Width (scale)</label>
+        <div class="slider-row">
+          <input type="range" id="barScale" min="1" max="5" value="2" step="0.5"
+            oninput="sv('barScale','barScaleV',v=>v+'×');liveUpdate()"/>
+          <span class="range-val" id="barScaleV">2×</span>
+        </div>
+      </div>
+
+      <div class="slider-field">
+        <label>Margin (top/bottom)</label>
+        <div class="slider-row">
+          <input type="range" id="barMargin" min="0" max="40" value="8"
+            oninput="sv('barMargin','barMarginV',v=>v+'px');liveUpdate()"/>
+          <span class="range-val" id="barMarginV">8px</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="color-field">
+          <label>Bar Color</label>
+          <div class="color-inner">
+            <input type="color" id="barColor" value="#000000"
+              oninput="updateHex('barColor','barColorHex');liveUpdate()"/>
+            <span class="color-hex" id="barColorHex">#000000</span>
+          </div>
+        </div>
+        <div class="color-field">
+          <label>Background</label>
+          <div class="color-inner">
+            <input type="color" id="barBg" value="#ffffff"
+              oninput="updateHex('barBg','barBgHex');liveUpdate()"/>
+            <span class="color-hex" id="barBgHex">#FFFFFF</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <span>Show text label</span>
+        <label class="toggle"><input type="checkbox" id="showLabel" checked onchange="liveUpdate()"/><span class="toggle-track"></span></label>
+      </div>
+
+      <div class="slider-field">
+        <label>Label Font Size</label>
+        <div class="slider-row">
+          <input type="range" id="labelSize" min="8" max="22" value="12"
+            oninput="sv('labelSize','labelSizeV',v=>v+'px');liveUpdate()"/>
+          <span class="range-val" id="labelSizeV">12px</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Label Position</label>
+        <select id="labelPos" onchange="liveUpdate()">
+          <option value="bottom">Below barcode</option>
+          <option value="top">Above barcode</option>
+          <option value="both">Both (top & bottom)</option>
+        </select>
+      </div>
+
+      <div class="toggle-row">
+        <span>Quiet zone included</span>
+        <label class="toggle"><input type="checkbox" id="quietZone" checked onchange="liveUpdate()"/><span class="toggle-track"></span></label>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- EXPORT -->
+  <div class="panel" id="pExport">
+    <div class="panel-header" onclick="togglePanel('pExport')">
+      <span class="dot"></span>EXPORT — SINGLE<span class="chevron">▾</span>
+    </div>
+    <div class="panel-body single-col">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="field">
+          <label>Format</label>
+          <select id="exportFormat">
+            <option value="png">PNG</option>
+            <option value="svg">SVG (vector)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>DPI Multiplier</label>
+          <select id="dpiMult">
+            <option value="1">1× screen</option>
+            <option value="2" selected>2× retina</option>
+            <option value="3">3× print</option>
+            <option value="4">4× high-res</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-success" onclick="downloadSingle()">↓ DOWNLOAD</button>
+        <button class="btn btn-secondary" onclick="copyClipboard()">⧉ COPY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATCH -->
+  <div class="panel" id="pBatch">
+    <div class="panel-header" onclick="togglePanel('pBatch')">
+      <span class="dot"></span>BATCH GENERATOR<span class="chevron">▾</span>
+    </div>
+    <div class="panel-body single-col">
+
+      <div class="field">
+        <label>Codes — one per line</label>
+        <textarea id="batchInput" placeholder="TSF20PR100&#10;TSF20PR101&#10;TSF20PR102"></textarea>
+      </div>
+
+      <div style="background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--label);letter-spacing:1px;text-transform:uppercase">SEQUENCE BUILDER</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="field">
+            <label>Start #</label>
+            <input type="number" id="seqStart" value="100" min="0"/>
+          </div>
+          <div class="field">
+            <label>Count</label>
+            <input type="number" id="seqCount" value="5" min="1" max="200"/>
+          </div>
+        </div>
+        <div class="field">
+          <label>Template ({N}=num, {P}=padded)</label>
+          <input type="text" id="seqPrefix" placeholder="TSF20PR{N}" value="TSF20PR{N}"/>
+        </div>
+        <button class="btn btn-secondary btn-full" onclick="generateSequence()">⟳ BUILD SEQUENCE</button>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="generateBatch()" style="flex:2">▶ GENERATE BATCH</button>
+        <button class="btn btn-danger" onclick="clearBatch()">✕</button>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--label);letter-spacing:1px;text-transform:uppercase">BATCH EXPORT</div>
+        <div class="btn-row">
+          <button class="btn btn-success" onclick="downloadAllBatch()">↓ ALL PNG</button>
+          <button class="btn btn-secondary" onclick="downloadAllSVG()">↓ ALL SVG</button>
+        </div>
+        <button class="btn btn-print btn-full" onclick="openPrintSheet()">⎙ PRINT ALL ON ONE PAGE</button>
+      </div>
+
+    </div>
+  </div>
+
+</aside><!-- /sidebar -->
+
+<!-- ══════ MAIN ══════ -->
+<main class="main">
+
+  <div class="tab-bar">
+    <button class="tab active" onclick="switchTab('single',this)">SINGLE</button>
+    <button class="tab" onclick="switchTab('batch',this)">BATCH</button>
+    <button class="tab" onclick="switchTab('history',this)">HISTORY</button>
+  </div>
+
+  <!-- SINGLE TAB -->
+  <div class="tab-pane active" id="tab-single">
+
+    <div class="output-card">
+      <div class="output-card-header">
+        <div class="output-card-title">
+          <span class="dot" style="background:var(--accent);box-shadow:0 0 5px var(--accent)"></span>
+          BARCODE OUTPUT
+        </div>
+        <span class="status-badge s-idle" id="statusBadge">READY</span>
+      </div>
+      <div class="barcode-viewport">
+        <div class="barcode-placeholder" id="placeholder">
+          <div class="placeholder-icon">▦</div>
+          <div class="placeholder-text">ENTER CODE AND PRESS GENERATE</div>
+        </div>
+        <div id="barcodeWrapper" style="display:none;flex-direction:column;align-items:center">
+          <canvas id="barcodeCanvas"></canvas>
+        </div>
+      </div>
+      <div class="meta-grid" id="metaGrid">
+        <div class="meta-item"><div class="meta-label">Code</div><div class="meta-value" id="mCode">—</div></div>
+        <div class="meta-item"><div class="meta-label">Characters</div><div class="meta-value" id="mChars">—</div></div>
+        <div class="meta-item"><div class="meta-label">Width</div><div class="meta-value" id="mWidth">—</div></div>
+        <div class="meta-item"><div class="meta-label">Start Char</div><div class="meta-value" id="mStart">—</div></div>
+        <div class="meta-item"><div class="meta-label">Check Digit</div><div class="meta-value" id="mCheck">—</div></div>
+        <div class="meta-item"><div class="meta-label">Modules</div><div class="meta-value" id="mMods">—</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BATCH TAB -->
+  <div class="tab-pane" id="tab-batch">
+    <div class="cards-grid" id="batchGrid">
+      <div class="empty-state">No batch generated yet. Use the sidebar controls.</div>
+    </div>
+  </div>
+
+  <!-- HISTORY TAB -->
+  <div class="tab-pane" id="tab-history">
+    <div class="cards-grid" id="historyGrid">
+      <div class="empty-state" id="historyEmpty">Generated barcodes will appear here.</div>
+    </div>
+  </div>
+
+</main>
+
+</div><!-- /app-layout -->
+
+<div id="toast"></div>
+
+<!-- ══════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ──────────────────────────────────────────────
+   CODE 128 ENGINE
+   Faithful JS port of GS1-128 / barCode128gen.m
+─────────────────────────────────────────────── */
+// Width tables for Code 128 (indices 0–106)
+const C128_WIDTHS = [
+  [2,1,2,2,2,2],[2,2,2,1,2,2],[2,2,2,2,2,1],[1,2,1,2,2,3],[1,2,1,3,2,2],
+  [1,3,1,2,2,2],[1,2,2,2,1,3],[1,2,2,3,1,2],[1,3,2,2,1,2],[2,2,1,2,1,3],
+  [2,2,1,3,1,2],[2,3,1,2,1,2],[1,1,2,2,3,2],[1,2,2,1,3,2],[1,2,2,2,3,1],
+  [1,1,3,2,2,2],[1,2,3,1,2,2],[1,2,3,2,2,1],[2,2,3,2,1,1],[2,2,1,1,3,2],
+  [2,2,1,2,3,1],[2,1,3,2,1,2],[2,2,3,1,1,2],[3,1,2,1,3,1],[3,1,1,2,2,2],
+  [3,2,1,1,2,2],[3,2,1,2,2,1],[3,1,2,2,1,2],[3,2,2,1,1,2],[3,2,2,2,1,1],
+  [2,1,2,1,2,3],[2,1,2,3,2,1],[2,3,2,1,2,1],[1,1,1,3,2,3],[1,3,1,1,2,3],
+  [1,3,1,3,2,1],[1,1,2,3,1,3],[1,3,2,1,1,3],[1,3,2,3,1,1],[2,1,1,3,1,3],
+  [2,3,1,1,1,3],[2,3,1,3,1,1],[1,1,2,1,3,3],[1,1,2,3,3,1],[1,3,2,1,3,1],
+  [1,1,3,1,2,3],[1,1,3,3,2,1],[1,3,3,1,2,1],[3,1,3,1,2,1],[2,1,1,3,3,1],
+  [2,3,1,1,3,1],[2,1,3,1,1,3],[2,1,3,3,1,1],[2,1,3,1,3,1],[3,1,1,1,2,3],
+  [3,1,1,3,2,1],[3,3,1,1,2,1],[3,1,2,1,1,3],[3,1,2,3,1,1],[3,3,2,1,1,1],
+  [3,1,4,1,1,1],[2,2,1,4,1,1],[4,3,1,1,1,1],[1,1,1,2,2,4],[1,1,1,4,2,2],
+  [1,2,1,1,2,4],[1,2,1,4,2,1],[1,4,1,1,2,2],[1,4,1,2,2,1],[1,1,2,2,1,4],
+  [1,1,2,4,1,2],[1,2,2,1,1,4],[1,2,2,4,1,1],[1,4,2,1,1,2],[1,4,2,2,1,1],
+  [2,4,1,2,1,1],[2,2,1,1,1,4],[4,1,3,1,1,1],[2,4,1,1,1,2],[1,3,4,1,1,1],
+  [4,1,1,1,3,1],[4,1,1,3,1,1],[1,1,1,2,4,2],[1,2,1,1,4,2],[1,2,1,2,4,1],
+  [1,1,4,2,1,2],[1,2,4,1,1,2],[1,2,4,2,1,1],[4,1,1,2,1,2],[4,2,1,1,1,2],
+  [4,2,1,2,1,1],[2,1,2,1,4,1],[2,1,4,1,2,1],[4,1,2,1,2,1],[1,1,1,1,4,3],
+  [1,1,1,3,4,1],[1,3,1,1,4,1],[1,1,4,1,1,3],[1,1,4,3,1,1],[4,1,1,1,1,3],
+  [4,1,1,3,1,1],[1,1,3,1,4,1],[1,1,4,1,3,1],[3,1,1,1,4,1],[4,1,1,1,3,1],
+  // 104=START_B, 105=START_C, 106=STOP  (widths not used for STOP, handled separately)
+  [2,1,1,4,1,2],[2,1,1,2,1,4],[2,1,1,2,3,2]
+];
+
+function widths2bits(widths) {
+  const b = [];
+  let bar = 1;
+  for (const w of widths) {
+    for (let i = 0; i < w; i++) b.push(bar);
+    bar ^= 1;
+  }
+  return b;
+}
+
+function encode128(text) {
+  if (!text || text.length === 0) throw new Error('Empty code');
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 32 || c > 126)
+      throw new Error(`Char "${text[i]}" (ASCII ${c}) not in Code 128 range (32-126)`);
+  }
+
+  const allDigits = /^[0-9]+$/.test(text);
+  let startCode, codes;
+
+  if (allDigits && text.length % 2 === 0) {
+    // Code C — pairs of digits
+    startCode = 105;
+    codes = [];
+    for (let i = 0; i < text.length; i += 2)
+      codes.push(parseInt(text.substr(i, 2), 10));
+  } else {
+    // Code B — ASCII minus 32
+    startCode = 104;
+    codes = text.split('').map(c => c.charCodeAt(0) - 32);
+  }
+
+  let checksum = startCode;
+  for (let i = 0; i < codes.length; i++)
+    checksum += codes[i] * (i + 1);
+  checksum %= 103;
+
+  return { startCode, codes, checksum, startChar: startCode === 105 ? 'C' : 'B' };
+}
+
+function buildBits(enc) {
+  const QUIET = new Array(10).fill(0);
+  const bits = [...QUIET];
+
+  function addCode(idx) {
+    bits.push(...widths2bits(C128_WIDTHS[idx]));
+  }
+
+  addCode(enc.startCode);
+  for (const c of enc.codes) addCode(c);
+  addCode(enc.checksum);
+
+  // STOP character: widths [2,3,3,1,1,1,2] + final bar [2]
+  const stopW = [2,3,3,1,1,1,2];
+  let bar = 1;
+  for (const w of stopW) {
+    for (let k = 0; k < w; k++) bits.push(bar);
+    bar ^= 1;
+  }
+  bits.push(1, 1); // termination bar
+  bits.push(...QUIET);
+  return bits;
+}
+
+/* ──────────────────────────────────────────────
+   RENDERING
+─────────────────────────────────────────────── */
+let lastEncoded = null;
+const batchItems  = [];
+const historyLog  = [];
+
+function getS() {
+  return {
+    height:    parseInt(g('barHeight').value),
+    scale:     parseFloat(g('barScale').value),
+    margin:    parseInt(g('barMargin').value),
+    barColor:  g('barColor').value,
+    bgColor:   g('barBg').value,
+    showLabel: g('showLabel').checked,
+    labelSize: parseInt(g('labelSize').value),
+    labelPos:  g('labelPos').value,
+    quiet:     g('quietZone').checked,
+  };
+}
+
+function renderToCanvas(canvas, text, overrides) {
+  const enc  = encode128(text);
+  const bits = buildBits(enc);
+  const s    = { ...getS(), ...(overrides || {}) };
+
+  const barW = Math.max(1, Math.round(s.scale));
+  const totalW = bits.length * barW;
+
+  const lblH = s.showLabel ? (s.labelSize + 8) : 0;
+  const topLH = (s.showLabel && s.labelPos !== 'bottom') ? lblH : 0;
+  const botLH = (s.showLabel && s.labelPos !== 'top')    ? lblH : 0;
+  const totalH = s.margin * 2 + topLH + s.height + botLH;
+
+  canvas.width  = totalW;
+  canvas.height = totalH;
+
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, totalW, totalH);
+  ctx.fillStyle = s.bgColor;
+  ctx.fillRect(0, 0, totalW, totalH);
+
+  const barTop = s.margin + topLH;
+  ctx.fillStyle = s.barColor;
+  for (let i = 0; i < bits.length; i++) {
+    if (bits[i]) ctx.fillRect(i * barW, barTop, barW, s.height);
+  }
+
+  if (s.showLabel) {
+    ctx.fillStyle = s.barColor;
+    ctx.font = `${s.labelSize}px monospace`;
+    ctx.textAlign = 'center';
+    const cx = totalW / 2;
+    if (s.labelPos !== 'bottom')
+      ctx.fillText(text, cx, s.margin + s.labelSize);
+    if (s.labelPos !== 'top')
+      ctx.fillText(text, cx, barTop + s.height + s.labelSize + 4);
+  }
+
+  return { enc, bits, totalW, totalH };
+}
+
+/* ──────────────────────────────────────────────
+   SINGLE GENERATE
+─────────────────────────────────────────────── */
+function buildText() {
+  let code = g('codeInput').value;
+  if (g('autoTrim').checked)  code = code.trim();
+  if (g('forceUpper').checked) code = code.toUpperCase();
+  return g('prefixInput').value + code + g('suffixInput').value;
+}
+
+function generateSingle() {
+  const text = buildText();
+  if (!text) { toast('Enter a motor code first','err'); return; }
+
+  try {
+    const canvas = g('barcodeCanvas');
+    const res = renderToCanvas(canvas, text);
+
+    g('placeholder').style.display = 'none';
+    g('barcodeWrapper').style.display = 'flex';
+
+    const badge = g('statusBadge');
+    badge.textContent = 'OK';
+    badge.className = 'status-badge s-ok';
+
+    g('mCode').textContent  = text;
+    g('mChars').textContent = text.length;
+    g('mWidth').textContent = res.totalW + 'px';
+    g('mStart').textContent = 'Code ' + res.enc.startChar;
+    g('mCheck').textContent = res.enc.checksum;
+    g('mMods').textContent  = res.bits.length;
+
+    lastEncoded = { text, canvas };
+    pushHistory(text);
+    toast('Barcode generated','ok');
+  } catch(e) {
+    g('statusBadge').textContent = 'ERROR';
+    g('statusBadge').className = 'status-badge s-error';
+    toast('Error: ' + e.message,'err');
+  }
+}
+
+function liveUpdate() {
+  if (!lastEncoded) return;
+  try { renderToCanvas(lastEncoded.canvas, lastEncoded.text); } catch(e) {}
+}
+
+/* ──────────────────────────────────────────────
+   EXPORT — SINGLE
+─────────────────────────────────────────────── */
+function downloadSingle() {
+  if (!lastEncoded) { toast('Generate first','err'); return; }
+  const fmt = g('exportFormat').value;
+  if (fmt === 'svg') dlSVG(lastEncoded.text, lastEncoded.text);
+  else               dlPNG(lastEncoded.canvas, lastEncoded.text);
+}
+
+function dlPNG(srcCanvas, name) {
+  const mult = parseInt(g('dpiMult').value);
+  const off  = document.createElement('canvas');
+  off.width  = srcCanvas.width  * mult;
+  off.height = srcCanvas.height * mult;
+  const ctx  = off.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(srcCanvas, 0, 0, off.width, off.height);
+  const a = document.createElement('a');
+  a.download = safe(name) + '.png';
+  a.href = off.toDataURL('image/png');
+  a.click();
+}
+
+function dlSVG(text, name) {
+  try {
+    const enc  = encode128(text);
+    const bits = buildBits(enc);
+    const s    = getS();
+    const bW   = s.scale;
+    const W    = bits.length * bW;
+    const lblH = s.showLabel ? (s.labelSize + 8) : 0;
+    const topLH = (s.showLabel && s.labelPos !== 'bottom') ? lblH : 0;
+    const botLH = (s.showLabel && s.labelPos !== 'top')    ? lblH : 0;
+    const H    = s.margin * 2 + topLH + s.height + botLH;
+    const barTop = s.margin + topLH;
+    let rects = '';
+    for (let i = 0; i < bits.length; i++)
+      if (bits[i]) rects += `<rect x="${i*bW}" y="${barTop}" width="${bW}" height="${s.height}" fill="${s.barColor}"/>`;
+    let lbls = '';
+    if (s.showLabel) {
+      const cx = W/2;
+      const fnt = `font-family="monospace" font-size="${s.labelSize}" fill="${s.barColor}" text-anchor="middle"`;
+      if (s.labelPos !== 'bottom') lbls += `<text x="${cx}" y="${s.margin+s.labelSize}" ${fnt}>${xml(text)}</text>`;
+      if (s.labelPos !== 'top')    lbls += `<text x="${cx}" y="${barTop+s.height+s.labelSize+4}" ${fnt}>${xml(text)}</text>`;
+    }
+    const svg = `<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${s.bgColor}"/>${rects}${lbls}</svg>`;
+    const a = document.createElement('a');
+    a.download = safe(name)+'.svg';
+    a.href = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+    a.click();
+  } catch(e) { toast('SVG error: '+e.message,'err'); }
+}
+
+async function copyClipboard() {
+  if (!lastEncoded) { toast('Generate first','err'); return; }
+  try {
+    lastEncoded.canvas.toBlob(async b => {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);
+        toast('Copied to clipboard','ok');
+      } catch(e) { toast('Clipboard not available','err'); }
+    });
+  } catch(e) { toast('Copy failed','err'); }
+}
+
+/* ──────────────────────────────────────────────
+   BATCH
+─────────────────────────────────────────────── */
+function generateBatch() {
+  const raw = g('batchInput').value.trim();
+  if (!raw) { toast('No codes entered','err'); return; }
+  const lines = raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  if (!lines.length) { toast('No valid lines','err'); return; }
+  batchItems.length = 0;
+  drawBatchGrid(lines, g('batchGrid'));
+  switchTab('batch', document.querySelectorAll('.tab')[1]);
+}
+
+function generateSequence() {
+  const start = parseInt(g('seqStart').value)||1;
+  const count = Math.min(parseInt(g('seqCount').value)||5, 200);
+  const tmpl  = g('seqPrefix').value || '{N}';
+  const padLen = String(start+count-1).length;
+  const lines = [];
+  for (let i=0; i<count; i++) {
+    const n = start+i;
+    lines.push(tmpl.replace('{N}',n).replace('{P}',String(n).padStart(padLen,'0')));
+  }
+  g('batchInput').value = lines.join('\n');
+  batchItems.length = 0;
+  drawBatchGrid(lines, g('batchGrid'));
+  switchTab('batch', document.querySelectorAll('.tab')[1]);
+}
+
+function drawBatchGrid(lines, gridEl) {
+  gridEl.innerHTML = '';
+  let errors = 0;
+  lines.forEach((code, idx) => {
+    const card = document.createElement('div');
+    card.className = 'bc-card';
+    card.style.animationDelay = (idx * 30)+'ms';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'bc-card-header';
+    hdr.innerHTML = `<span class="bc-code">${xml(code)}</span><span class="bc-seq">#${idx+1}</span>`;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'bc-canvas-wrap';
+
+    const acts = document.createElement('div');
+    acts.className = 'bc-actions';
+
+    const canvas = document.createElement('canvas');
+    try {
+      renderToCanvas(canvas, code, { height:50, scale:1.4, margin:4, showLabel:true, labelSize:10, labelPos:'bottom' });
+      wrap.appendChild(canvas);
+      const b1 = mkMiniBtn('↓ PNG','green'); b1.onclick = ()=>dlPNG(canvas,code);
+      const b2 = mkMiniBtn('↓ SVG','green'); b2.onclick = ()=>dlSVG(code,code);
+      acts.appendChild(b1); acts.appendChild(b2);
+      batchItems.push({ code, canvas });
+    } catch(e) {
+      wrap.innerHTML = `<div style="color:var(--danger);font-size:10px;font-family:'Share Tech Mono',monospace;padding:10px">ERR: ${xml(e.message)}</div>`;
+      errors++;
+    }
+
+    card.appendChild(hdr); card.appendChild(wrap); card.appendChild(acts);
+    gridEl.appendChild(card);
+  });
+  if (errors) toast(`${lines.length-errors}/${lines.length} OK, ${errors} errors`,'');
+  else        toast(`${lines.length} barcodes ready`,'ok');
+}
+
+function mkMiniBtn(label, cls) {
+  const b = document.createElement('button');
+  b.className = 'mini-btn' + (cls ? ' '+cls : '');
+  b.textContent = label;
+  return b;
+}
+
+function clearBatch() {
+  batchItems.length = 0;
+  g('batchGrid').innerHTML = '<div class="empty-state">Batch cleared.</div>';
+  g('batchInput').value = '';
+}
+
+async function downloadAllBatch() {
+  if (!batchItems.length) { toast('Generate batch first','err'); return; }
+  toast(`Downloading ${batchItems.length} PNGs…`,'ok');
+  for (let i=0; i<batchItems.length; i++) {
+    await delay(160*i);
+    dlPNG(batchItems[i].canvas, batchItems[i].code);
+  }
+}
+
+async function downloadAllSVG() {
+  if (!batchItems.length) { toast('Generate batch first','err'); return; }
+  toast(`Downloading ${batchItems.length} SVGs…`,'ok');
+  for (let i=0; i<batchItems.length; i++) {
+    await delay(160*i);
+    dlSVG(batchItems[i].code, batchItems[i].code);
+  }
+}
+
+/* ──────────────────────────────────────────────
+   PRINT SHEET
+─────────────────────────────────────────────── */
+function openPrintSheet() {
+  const items = batchItems.length ? batchItems
+    : (lastEncoded ? [{ code: lastEncoded.text, canvas: lastEncoded.canvas }] : []);
+  if (!items.length) { toast('Generate barcodes first','err'); return; }
+
+  const grid = g('printGrid');
+  grid.innerHTML = '';
+
+  // Render each item fresh at print-quality resolution
+  items.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'print-item';
+    const canvas = document.createElement('canvas');
+    try {
+      renderToCanvas(canvas, item.code, {
+        height: 70, scale: 2, margin: 8,
+        barColor: '#000000', bgColor: '#ffffff',
+        showLabel: true, labelSize: 11, labelPos: 'bottom'
+      });
+      canvas.style.maxWidth = '100%';
+      div.appendChild(canvas);
+      const lbl = document.createElement('div');
+      lbl.className = 'print-code';
+      div.appendChild(lbl);
+    } catch(e) {
+      div.innerHTML = `<div style="color:red;font-size:10px">${xml(item.code)}: ERROR</div>`;
+    }
+    grid.appendChild(div);
+  });
+
+  g('printDateLabel').textContent = new Date().toLocaleDateString();
+  g('printSheetMeta').textContent = `${items.length} barcode${items.length>1?'s':''} · ${new Date().toLocaleString()}`;
+  setPrintCols(g('printCols').value);
+
+  g('printSheet').classList.add('visible');
+}
+
+function closePrintSheet() {
+  g('printSheet').classList.remove('visible');
+}
+
+function setPrintCols(n) {
+  g('printGrid').style.setProperty('--cols', n);
+}
+
+/* ──────────────────────────────────────────────
+   HISTORY
+─────────────────────────────────────────────── */
+function pushHistory(text) {
+  if (historyLog.includes(text)) return;
+  historyLog.unshift(text);
+  if (historyLog.length > 30) historyLog.pop();
+
+  const grid = g('historyGrid');
+  const empty = grid.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  const card = document.createElement('div');
+  card.className = 'bc-card';
+
+  const hdr = document.createElement('div');
+  hdr.className = 'bc-card-header';
+  hdr.innerHTML = `<span class="bc-code">${xml(text)}</span><span class="bc-seq">${new Date().toLocaleTimeString()}</span>`;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'bc-canvas-wrap';
+  const canvas = document.createElement('canvas');
+  try { renderToCanvas(canvas, text, {height:50,scale:1.4,margin:4,showLabel:true,labelSize:10,labelPos:'bottom'}); }
+  catch(e) {}
+  wrap.appendChild(canvas);
+
+  const acts = document.createElement('div');
+  acts.className = 'bc-actions';
+  const b1 = mkMiniBtn('↓ PNG','green'); b1.onclick = ()=>dlPNG(canvas,text);
+  const b2 = mkMiniBtn('↺ RELOAD'); b2.onclick = ()=>{
+    g('codeInput').value = text;
+    generateSingle();
+    switchTab('single', document.querySelectorAll('.tab')[0]);
+  };
+  acts.appendChild(b1); acts.appendChild(b2);
+
+  card.appendChild(hdr); card.appendChild(wrap); card.appendChild(acts);
+  grid.insertBefore(card, grid.firstChild);
+}
+
+/* ──────────────────────────────────────────────
+   THEME
+─────────────────────────────────────────────── */
+function toggleTheme() {
+  const html  = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  g('themeIcon').textContent  = isDark ? '🌙' : '☀️';
+  g('themeLabel').textContent = isDark ? 'DARK' : 'LIGHT';
+  // update barcode if exists
+  liveUpdate();
+}
+
+/* ──────────────────────────────────────────────
+   UI HELPERS
+─────────────────────────────────────────────── */
+function togglePanel(id) {
+  document.getElementById(id).classList.toggle('collapsed');
+}
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+function sv(slId, valId, fmt) {
+  g(valId).textContent = fmt(g(slId).value);
+}
+function updateHex(colorId, hexId) {
+  g(hexId).textContent = g(colorId).value.toUpperCase();
+}
+function g(id) { return document.getElementById(id); }
+function safe(s) { return (s||'barcode').replace(/[^a-zA-Z0-9\-_.]/g,'_').replace(/_+/g,'_').substring(0,80); }
+function xml(s)  { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function delay(ms) { return new Promise(r=>setTimeout(r,ms)); }
+
+function toast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast-msg'+(type==='err'?' err':type==='ok'?' ok':'');
+  el.textContent = msg;
+  g('toast').appendChild(el);
+  setTimeout(()=>el.remove(), 3000);
+}
+
+// ── Init ──
+updateHex('barColor','barColorHex');
+updateHex('barBg','barBgHex');
+// Set initial theme icon
+g('themeIcon').textContent  = '☀️';
+g('themeLabel').textContent = 'LIGHT';
+</script>
+</body>
+</html>
